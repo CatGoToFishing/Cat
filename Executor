@@ -1,0 +1,265 @@
+-- Cat Executor (fixed execution attempts + smaller minimize button)
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local player = Players.LocalPlayer
+
+-- Create ScreenGui
+local gui = Instance.new("ScreenGui")
+gui.Name = "CatExecutor"
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+-- ===== Loading screen (3 seconds) with fade out =====
+local loadingFrame = Instance.new("Frame")
+loadingFrame.Size = UDim2.new(1,0,1,0)
+loadingFrame.Position = UDim2.new(0,0,0,0)
+loadingFrame.BackgroundColor3 = Color3.fromRGB(0,0,0)
+loadingFrame.Parent = gui
+
+local loadingLabel = Instance.new("TextLabel")
+loadingLabel.Size = UDim2.new(1,0,1,0)
+loadingLabel.BackgroundTransparency = 1
+loadingLabel.Text = "Made by Cat_GoToFishing"
+loadingLabel.TextColor3 = Color3.fromRGB(255,255,255)
+loadingLabel.TextScaled = true
+loadingLabel.Font = Enum.Font.SourceSansBold
+loadingLabel.Parent = loadingFrame
+
+task.wait(3) -- wait 3 seconds
+
+local tweenInfo = TweenInfo.new(1.6, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+local t1 = TweenService:Create(loadingFrame, tweenInfo, {BackgroundTransparency = 1})
+local t2 = TweenService:Create(loadingLabel, tweenInfo, {TextTransparency = 1})
+t1:Play(); t2:Play()
+t1.Completed:Wait()
+loadingFrame:Destroy()
+
+-- ===== Helper: make draggable (works for ImageButton or Frame) =====
+local function makeDraggable(guiObject)
+	local dragging = false
+	local dragStart = Vector2.new(0,0)
+	local startPos = UDim2.new()
+	local dragInput = nil
+
+	guiObject.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			dragging = true
+			dragStart = input.Position
+			startPos = guiObject.Position
+
+			input.Changed:Connect(function()
+				if input.UserInputState == Enum.UserInputState.End then
+					dragging = false
+				end
+			end)
+		end
+	end)
+
+	guiObject.InputChanged:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
+			dragInput = input
+		end
+	end)
+
+	UserInputService.InputChanged:Connect(function(input)
+		if dragging and (input == dragInput) then
+			local delta = input.Position - dragStart
+			local newX = startPos.X.Offset + delta.X
+			local newY = startPos.Y.Offset + delta.Y
+			guiObject.Position = UDim2.new(startPos.X.Scale, newX, startPos.Y.Scale, newY)
+		end
+	end)
+end
+
+-- ===== Icon (always visible and draggable) =====
+local icon = Instance.new("ImageButton")
+icon.Name = "ExecutorIcon"
+icon.Size = UDim2.new(0,60,0,60)
+icon.Position = UDim2.new(0,20,1,-100) -- bottom-left by default
+icon.Image = "rbxassetid://88507152068079"
+icon.BackgroundTransparency = 1
+icon.Active = true
+icon.Parent = gui
+makeDraggable(icon)
+
+-- ===== Main window (hidden initially) =====
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0,420,0,320)
+frame.Position = UDim2.new(0.5,-210,0.5,-160)
+frame.BackgroundColor3 = Color3.fromRGB(30,30,30)
+frame.Active = true
+frame.Visible = false
+frame.Parent = gui
+makeDraggable(frame)
+
+-- Title
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1,0,0,40)
+title.Position = UDim2.new(0,0,0,0)
+title.BackgroundColor3 = Color3.fromRGB(45,45,45)
+title.Text = "Cat Executor 🤑"
+title.TextColor3 = Color3.fromRGB(255,255,0)
+title.Font = Enum.Font.SourceSansBold
+title.TextSize = 20
+title.Parent = frame
+
+-- Minimize button (smaller size)
+local minimizeBtn = Instance.new("TextButton")
+minimizeBtn.Size = UDim2.new(0,24,0,24) -- smaller
+minimizeBtn.Position = UDim2.new(1, -30, 0, 6)
+minimizeBtn.Text = "–"
+minimizeBtn.TextColor3 = Color3.fromRGB(255,255,255)
+minimizeBtn.BackgroundColor3 = Color3.fromRGB(80,80,80)
+minimizeBtn.Font = Enum.Font.SourceSansBold
+minimizeBtn.TextSize = 18
+minimizeBtn.Parent = frame
+
+-- TextBox
+local box = Instance.new("TextBox")
+box.Size = UDim2.new(0.9,0,0.58,0)
+box.Position = UDim2.new(0.05,0,0.12,0)
+box.Text = "paste script here!"
+box.TextColor3 = Color3.fromRGB(255,255,255)
+box.BackgroundColor3 = Color3.fromRGB(50,50,50)
+box.ClearTextOnFocus = false
+box.MultiLine = true
+box.TextWrapped = true
+box.TextXAlignment = Enum.TextXAlignment.Left
+box.TextYAlignment = Enum.TextYAlignment.Top
+box.Font = Enum.Font.Code
+box.TextSize = 14
+box.Parent = frame
+
+-- Output (english messages)
+local output = Instance.new("TextLabel")
+output.Size = UDim2.new(0.9,0,0,26)
+output.Position = UDim2.new(0.05,0,0.74,0)
+output.BackgroundColor3 = Color3.fromRGB(40,40,40)
+output.TextColor3 = Color3.fromRGB(200,200,200)
+output.Text = ""
+output.TextWrapped = true
+output.Font = Enum.Font.SourceSans
+output.TextSize = 14
+output.Parent = frame
+
+-- Buttons
+local execBtn = Instance.new("TextButton")
+execBtn.Size = UDim2.new(0.44,0,0.12,0)
+execBtn.Position = UDim2.new(0.05,0,0.82,0)
+execBtn.Text = "Execute"
+execBtn.TextColor3 = Color3.fromRGB(255,255,255)
+execBtn.BackgroundColor3 = Color3.fromRGB(0,150,0)
+execBtn.Font = Enum.Font.SourceSansBold
+execBtn.TextSize = 18
+execBtn.Parent = frame
+
+local clearBtn = Instance.new("TextButton")
+clearBtn.Size = UDim2.new(0.44,0,0.12,0)
+clearBtn.Position = UDim2.new(0.51,0,0.82,0)
+clearBtn.Text = "Clear"
+clearBtn.TextColor3 = Color3.fromRGB(255,255,255)
+clearBtn.BackgroundColor3 = Color3.fromRGB(150,0,0)
+clearBtn.Font = Enum.Font.SourceSansBold
+clearBtn.TextSize = 18
+clearBtn.Parent = frame
+
+-- ===== Show/hide logic (icon stays visible) =====
+icon.MouseButton1Click:Connect(function()
+	frame.Visible = true
+end)
+
+minimizeBtn.MouseButton1Click:Connect(function()
+	frame.Visible = false
+end)
+
+-- ===== Output helper (English) =====
+local function showOutput(text, isError)
+	output.Text = tostring(text)
+	if isError then
+		output.TextColor3 = Color3.fromRGB(255,120,120)
+	else
+		output.TextColor3 = Color3.fromRGB(170,255,170)
+	end
+	-- also print to console for debugging
+	print("[CatExecutor] "..tostring(text))
+end
+
+-- ===== Execute logic (robust attempts) =====
+execBtn.MouseButton1Click:Connect(function()
+	local code = tostring(box.Text or "")
+	if code:match("^%s*$") then
+		showOutput("Empty script.", true)
+		return
+	end
+
+	showOutput("Attempting to execute...", false)
+
+	-- 1) If loadstring exists (exploits) -> use it
+	if type(loadstring) == "function" then
+		local f, compileErr = loadstring(code)
+		if not f then
+			showOutput("Compile error: "..tostring(compileErr), true)
+			return
+		end
+		local ok, runErr = pcall(f)
+		if not ok then
+			showOutput("Runtime error: "..tostring(runErr), true)
+		else
+			showOutput("Executed via loadstring.", false)
+		end
+		return
+	end
+
+	-- 2) Otherwise try ModuleScript + require (wrap code into returned function)
+	local ok, err = pcall(function()
+		local module = Instance.new("ModuleScript")
+		module.Name = "TempExecModule_"..tostring(math.random(1000,999999))
+		module.Parent = player:FindFirstChild("PlayerGui") or gui
+
+		local wrapped = "return function()\n" .. code .. "\nend"
+
+		-- try to set source (may fail in some environments due to security/anti-cheat)
+		local sOk, sErr = pcall(function() module.Source = wrapped end)
+		if not sOk then
+			-- cleanup and report
+			if module and module.Parent then module:Destroy() end
+			error("Failed to set ModuleScript.Source: "..tostring(sErr))
+		end
+
+		-- require the module to get the function
+		local funcOk, funcOrErr = pcall(function() return require(module) end)
+		if not funcOk then
+			if module and module.Parent then module:Destroy() end
+			error("Require error: "..tostring(funcOrErr))
+		end
+
+		local func = funcOrErr
+		if type(func) ~= "function" then
+			if module and module.Parent then module:Destroy() end
+			error("Module did not return a function.")
+		end
+
+		-- call the function (wrapped code)
+		local runOk, runErr = pcall(function() return func() end)
+		-- destroy module after use
+		if module and module.Parent then module:Destroy() end
+
+		if not runOk then
+			error("Runtime error: "..tostring(runErr))
+		end
+	end)
+
+	if ok then
+		showOutput("Executed via ModuleScript.", false)
+	else
+		-- err contains the error message (string)
+		showOutput("Execution failed: "..tostring(err).." (environment/anti-cheat may block dynamic execution)", true)
+	end
+end)
+
+-- ===== Clear button =====
+clearBtn.MouseButton1Click:Connect(function()
+	box.Text = ""
+	showOutput("Textbox cleared.", false)
+end)
